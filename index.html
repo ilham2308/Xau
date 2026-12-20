@@ -57,7 +57,7 @@
       <div class="controls">
         <select id="filterCurrency">
           <option value="ALL">Semua Mata Uang</option>
-          <option value="USD">USD</option>
+          <option value="USD">USD (XAUUSD)</option>
           <option value="EUR">EUR</option>
           <option value="GBP">GBP</option>
           <option value="JPY">JPY</option>
@@ -76,7 +76,7 @@
       </div>
     </header>
 
-    <div id="status" class="status">Mengambil data kalender...</div>
+    <div id="status" class="status">Memuat jadwal kalender...</div>
 
     <div class="table-wrap">
       <table>
@@ -99,48 +99,11 @@
 
   <script>
     let allEvents = [];
-    const PROTO = "https" + "://";
-    const FEED_URL = PROTO + "nfs.faireconomy.media" + "/ff_calendar_thisweek.xml";
 
-    const PROXIES = [
-      u => PROTO + "api.allorigins.win" + "/raw?url=" + encodeURIComponent(u),
-      u => PROTO + "corsproxy.io" + "/?" + encodeURIComponent(u),
-      u => PROTO + "https://codetabs.com" + "/v1/proxy?quest=" + encodeURIComponent(u)
-    ];
-
-    async function fetchWithFallback() {
-      let lastErr = "";
-      for (const makeProxy of PROXIES) {
-        try {
-          const res = await fetch(makeProxy(FEED_URL));
-          if (res.ok) {
-            const text = await res.text();
-            if (text.includes("<event>")) return text;
-          }
-          lastErr = "HTTP " + res.status;
-        } catch (e) {
-          lastErr = e.message;
-        }
-      }
-      throw new Error(lastErr || "Proxy tidak merespons");
-    }
-
-    function convertToWIB(dateStr, timeStr) {
-      if (!dateStr || !timeStr || timeStr.toLowerCase().includes("day") || timeStr.toLowerCase().includes("tentative")) {
-        return { dateWIB: dateStr || "-", timeWIB: timeStr || "Tentative" };
-      }
-      const [mm, dd, yyyy] = dateStr.split("-").map(Number);
-      const match = timeStr.match(/(\d+):(\d+)(am|pm)/i);
-      if (!match) return { dateWIB: dateStr, timeWIB: timeStr };
-
-      let hours = parseInt(match[1], 10);
-      const minutes = parseInt(match[2], 10);
-      const ampm = match[3].toLowerCase();
-      if (ampm === "pm" && hours !== 12) hours += 12;
-      if (ampm === "am" && hours === 12) hours = 0;
-
-      const utcMs = Date.UTC(yyyy, mm - 1, dd, hours + 5, minutes);
-      const dt = new Date(utcMs);
+    function formatDateWIB(isoDateStr) {
+      if (!isoDateStr) return { dateWIB: "-", timeWIB: "-" };
+      const dt = new Date(isoDateStr);
+      if (isNaN(dt.getTime())) return { dateWIB: isoDateStr, timeWIB: "-" };
 
       const dateWIB = dt.toLocaleDateString("id-ID", {
         timeZone: "Asia/Jakarta",
@@ -150,41 +113,38 @@
         timeZone: "Asia/Jakarta",
         hour: "2-digit", minute: "2-digit", hour12: false
       });
-
       return { dateWIB, timeWIB };
     }
 
     async function loadCalendar() {
       const statusEl = document.getElementById("status");
       const tbody = document.getElementById("calendarBody");
-      statusEl.textContent = "Menghubungkan ke server kalender...";
+      statusEl.textContent = "Memuat jadwal terbaru...";
       tbody.innerHTML = "";
 
       try {
-        const xmlText = await fetchWithFallback();
-        const parser = new DOMParser();
-        const xmlDoc = parser.parseFromString(xmlText, "text/xml");
-        const items = Array.from(xmlDoc.querySelectorAll("event"));
+        const res = await fetch("./data.json?t=" + Date.now());
+        if (!res.ok) throw new Error("File data.json belum tersedia (HTTP " + res.status + ")");
+        const rawData = await res.json();
 
-        allEvents = items.map(ev => {
-          const get = tag => ev.querySelector(tag)?.textContent?.trim() || "";
-          const { dateWIB, timeWIB } = convertToWIB(get("date"), get("time"));
+        allEvents = rawData.map(ev => {
+          const { dateWIB, timeWIB } = formatDateWIB(ev.date);
           return {
-            title: get("title"),
-            country: get("country"),
+            title: ev.title || "-",
+            country: ev.country || "-",
             dateWIB,
             timeWIB,
-            impact: get("impact") || "Low",
-            forecast: get("forecast") || "-",
-            previous: get("previous") || "-",
-            actual: get("actual") || "-"
+            impact: ev.impact || "Low",
+            forecast: ev.forecast || "-",
+            previous: ev.previous || "-",
+            actual: ev.actual || "-"
           };
         });
 
         renderTable();
-        statusEl.textContent = `Berhasil memuat ${allEvents.length} jadwal rilis minggu ini.`;
+        statusEl.textContent = `Berhasil memuat ${allEvents.length} jadwal rilis minggu ini (Auto-update tiap 30 menit).`;
       } catch (err) {
-        statusEl.textContent = "Gagal memuat data (" + err.message + "). Coba klik Muat Ulang.";
+        statusEl.textContent = "Gagal memuat data: " + err.message;
       }
     }
 
