@@ -17,9 +17,7 @@
       --holiday: #64748b;
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body {
-      margin: 0; padding: 16px; background: var(--bg); color: var(--text);
-    }
+    body { margin: 0; padding: 16px; background: var(--bg); color: var(--text); }
     .container { max-width: 960px; margin: 0 auto; }
     header {
       display: flex; flex-wrap: wrap; justify-content: space-between;
@@ -104,14 +102,18 @@
     const FEED_URL = "https://faireconomy.media";
     const PROXIES = [
       url => `https://allorigins.win{encodeURIComponent(url)}`,
-      url => `https://corsproxy.io{encodeURIComponent(url)}`
+      url => `https://corsproxy.io{encodeURIComponent(url)}`,
+      url => `https://codetabs.com{encodeURIComponent(url)}`
     ];
 
     async function fetchWithFallback() {
       for (const makeProxy of PROXIES) {
         try {
           const res = await fetch(makeProxy(FEED_URL));
-          if (res.ok) return await res.text();
+          if (res.ok) {
+            const text = await res.text();
+            if (text.includes("<event>")) return text;
+          }
         } catch (e) { /* lanjut ke proxy berikutnya */ }
       }
       throw new Error("Semua proxy gagal dihubungi.");
@@ -121,7 +123,6 @@
       if (!dateStr || !timeStr || timeStr.toLowerCase().includes("day") || timeStr.toLowerCase().includes("tentative")) {
         return { dateWIB: dateStr || "-", timeWIB: timeStr || "Tentative" };
       }
-      // Feed FF umumnya memakai format MM-DD-YYYY dan waktu US Eastern (EST/EDT)
       const [mm, dd, yyyy] = dateStr.split("-").map(Number);
       const match = timeStr.match(/(\d+):(\d+)(am|pm)/i);
       if (!match) return { dateWIB: dateStr, timeWIB: timeStr };
@@ -132,7 +133,6 @@
       if (ampm === "pm" && hours !== 12) hours += 12;
       if (ampm === "am" && hours === 12) hours = 0;
 
-      // Buat objek Date dalam UTC dari EST (UTC-5), lalu tampilkan dalam Asia/Jakarta (UTC+7)
       const utcMs = Date.UTC(yyyy, mm - 1, dd, hours + 5, minutes);
       const dt = new Date(utcMs);
 
@@ -162,9 +162,7 @@
 
         allEvents = items.map(ev => {
           const get = tag => ev.querySelector(tag)?.textContent?.trim() || "";
-          const rawDate = get("date");
-          const rawTime = get("time");
-          const { dateWIB, timeWIB } = convertToWIB(rawDate, rawTime);
+          const { dateWIB, timeWIB } = convertToWIB(get("date"), get("time"));
           return {
             title: get("title"),
             country: get("country"),
@@ -180,7 +178,7 @@
         renderTable();
         statusEl.textContent = `Berhasil memuat ${allEvents.length} jadwal rilis minggu ini.`;
       } catch (err) {
-        statusEl.textContent = "Gagal memuat data. Pastikan koneksi internet aktif lalu klik Muat Ulang.";
+        statusEl.textContent = "Gagal memuat data. Coba klik Muat Ulang beberapa saat lagi.";
       }
     }
 
