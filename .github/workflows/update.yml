@@ -14,7 +14,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Ambil Data Forex Factory
         run: |
-          curl -s -A "Mozilla/5.0" "https://faireconomy.media" -o data.json
+          DOMAIN="nfs.faireconomy.media"
+          FILE="ff_calendar_thisweek.json"
+          curl -f -s -A "Mozilla/5.0" "https://${DOMAIN}/${FILE}" -o data.json
       - name: Simpan ke Repo
         run: |
           git config user.name "github-actions"
