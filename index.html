@@ -100,12 +100,11 @@
   <script>
     let allEvents = [];
     const FEED_URL = "https://faireconomy.media";
-    const PROXIES = [
-      url => `https://allorigins.win{encodeURIComponent(url)}`,
-      url => `https://corsproxy.io{encodeURIComponent(url)}`,
-      url => `https://codetabs.com{encodeURIComponent(url)}`
-    ];
-
+const PROXIES = [
+  url => `https://allorigins.win{encodeURIComponent(url)}`,
+  url => `https://corsproxy.io{encodeURIComponent(url)}`,
+  url => `https://codetabs.com{encodeURIComponent(url)}`
+];
     async function fetchWithFallback() {
       for (const makeProxy of PROXIES) {
         try {
