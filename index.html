@@ -99,13 +99,17 @@
 
   <script>
     let allEvents = [];
-    const FEED_URL = "https://faireconomy.media";
-const PROXIES = [
-  url => `https://allorigins.win{encodeURIComponent(url)}`,
-  url => `https://corsproxy.io{encodeURIComponent(url)}`,
-  url => `https://codetabs.com{encodeURIComponent(url)}`
-];
+    const PROTO = "https" + "://";
+    const FEED_URL = PROTO + "nfs.faireconomy.media" + "/ff_calendar_thisweek.xml";
+
+    const PROXIES = [
+      u => PROTO + "api.allorigins.win" + "/raw?url=" + encodeURIComponent(u),
+      u => PROTO + "corsproxy.io" + "/?" + encodeURIComponent(u),
+      u => PROTO + "https://codetabs.com" + "/v1/proxy?quest=" + encodeURIComponent(u)
+    ];
+
     async function fetchWithFallback() {
+      let lastErr = "";
       for (const makeProxy of PROXIES) {
         try {
           const res = await fetch(makeProxy(FEED_URL));
@@ -113,9 +117,12 @@ const PROXIES = [
             const text = await res.text();
             if (text.includes("<event>")) return text;
           }
-        } catch (e) { /* lanjut ke proxy berikutnya */ }
+          lastErr = "HTTP " + res.status;
+        } catch (e) {
+          lastErr = e.message;
+        }
       }
-      throw new Error("Semua proxy gagal dihubungi.");
+      throw new Error(lastErr || "Proxy tidak merespons");
     }
 
     function convertToWIB(dateStr, timeStr) {
@@ -150,7 +157,7 @@ const PROXIES = [
     async function loadCalendar() {
       const statusEl = document.getElementById("status");
       const tbody = document.getElementById("calendarBody");
-      statusEl.textContent = "Mengambil data terbaru...";
+      statusEl.textContent = "Menghubungkan ke server kalender...";
       tbody.innerHTML = "";
 
       try {
@@ -177,7 +184,7 @@ const PROXIES = [
         renderTable();
         statusEl.textContent = `Berhasil memuat ${allEvents.length} jadwal rilis minggu ini.`;
       } catch (err) {
-        statusEl.textContent = "Gagal memuat data. Coba klik Muat Ulang beberapa saat lagi.";
+        statusEl.textContent = "Gagal memuat data (" + err.message + "). Coba klik Muat Ulang.";
       }
     }
 
